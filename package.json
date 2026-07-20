@@ -1,0 +1,63 @@
+{
+  "name": "vite-plugin-uni-subpackage-placeholder",
+  "version": "1.0.0",
+  "description": "Vite plugin for uni-app mini programs: auto-inject componentPlaceholder for cross-subpackage custom components. Built-in mp platform detection.",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts --format esm,cjs --dts --clean",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "vite",
+    "vite-plugin",
+    "uni-app",
+    "uniapp",
+    "miniprogram",
+    "weixin",
+    "wechat",
+    "subpackage",
+    "componentPlaceholder",
+    "easycom",
+    "cross-subpackage"
+  ],
+  "author": "",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/your-org/vite-plugin-uni-subpackage-placeholder.git"
+  },
+  "bugs": {
+    "url": "https://github.com/your-org/vite-plugin-uni-subpackage-placeholder/issues"
+  },
+  "homepage": "https://github.com/your-org/vite-plugin-uni-subpackage-placeholder#readme",
+  "peerDependencies": {
+    "vite": ">=4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsup": "^8.5.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.2.4"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
