@@ -42,12 +42,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/your-org/vite-plugin-uni-subpackage-placeholder.git"
+    "url": "git+https://github.com/houqiangxie/vite-plugin-uni-subpackage-placeholder.git"
   },
   "bugs": {
-    "url": "https://github.com/your-org/vite-plugin-uni-subpackage-placeholder/issues"
+    "url": "https://github.com/houqiangxie/vite-plugin-uni-subpackage-placeholder/issues"
   },
-  "homepage": "https://github.com/your-org/vite-plugin-uni-subpackage-placeholder#readme",
+  "homepage": "https://github.com/houqiangxie/vite-plugin-uni-subpackage-placeholder#readme",
   "peerDependencies": {
     "vite": ">=4.0.0"
   },
