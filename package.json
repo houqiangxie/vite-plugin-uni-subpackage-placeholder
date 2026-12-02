@@ -1,6 +1,6 @@
 {
   "name": "vite-plugin-uni-subpackage-placeholder",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Vite plugin for uni-app mini programs: auto-inject componentPlaceholder for cross-subpackage custom components. Built-in mp platform detection.",
   "type": "module",
   "main": "./dist/index.cjs",

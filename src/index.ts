@@ -3,24 +3,15 @@ import type { Plugin } from 'vite'
 
 export interface UniSubpackagePlaceholderOptions {
   /**
-   * Subpackage root paths in the build output bundle.
-   * @example ['pages-sub', 'pages-sub1', 'pages-echarts']
+   * 手动指定分包根路径；缺省时从产物 `app.json` 的 `subPackages` 自动读取
+   * @example ['pages-shared-core', 'pages-shared-heavy']
    */
   include?: string[]
-  /**
-   * Path alias map used to resolve component paths.
-   * @default { '@': 'src' }
-   */
+  /** 路径别名 @default { '@': 'src' } */
   aliasMap?: Record<string, string>
-  /**
-   * Placeholder component name for async subpackage components.
-   * @default 'view'
-   */
+  /** 占位组件名 @default 'view' */
   placeholder?: string
-  /**
-   * Target uni-app platforms. Defaults to all mini program platforms (`mp-*`).
-   * @default ['mp-weixin', 'mp-alipay', 'mp-baidu', 'mp-toutiao', 'mp-qq', 'mp-kuaishou', 'mp-lark', 'mp-jd']
-   */
+  /** 生效平台 @default 全部 mp-* */
   platforms?: string[]
 }
 
@@ -35,20 +26,17 @@ const DEFAULT_MP_PLATFORMS = [
   'mp-jd',
 ]
 
-function normalizeOptions(
-  options?: string[] | UniSubpackagePlaceholderOptions,
-): Required<UniSubpackagePlaceholderOptions> {
+function normalizeOptions(options?: string[] | UniSubpackagePlaceholderOptions) {
   if (Array.isArray(options)) {
     return {
-      include: options,
-      aliasMap: { '@': 'src' },
+      include: options as string[] | undefined,
+      aliasMap: { '@': 'src' } as Record<string, string>,
       placeholder: 'view',
       platforms: DEFAULT_MP_PLATFORMS,
     }
   }
-
   return {
-    include: options?.include ?? [],
+    include: options?.include,
     aliasMap: options?.aliasMap ?? { '@': 'src' },
     placeholder: options?.placeholder ?? 'view',
     platforms: options?.platforms ?? DEFAULT_MP_PLATFORMS,
@@ -60,29 +48,41 @@ function isTargetPlatform(platforms: string[]) {
   return typeof current === 'string' && platforms.includes(current)
 }
 
+function readSubRootsFromAppJson(bundle: Record<string, { type: string, source?: string | Uint8Array }>) {
+  const appJson = bundle['app.json']
+  if (!appJson || appJson.type !== 'asset' || typeof appJson.source !== 'string')
+    return [] as string[]
+
+  try {
+    const json = JSON.parse(appJson.source) as {
+      subPackages?: Array<{ root?: string }>
+      subpackages?: Array<{ root?: string }>
+    }
+    const list = json.subPackages ?? json.subpackages ?? []
+    return list
+      .map(item => item.root?.replace(/\/$/, ''))
+      .filter((root): root is string => !!root)
+  }
+  catch {
+    return []
+  }
+}
+
 /**
- * Auto-inject `componentPlaceholder` for cross-subpackage custom components
- * in uni-app mini program builds.
- *
- * Only activates on mini program platforms (`mp-*` by default).
- * H5 / App builds are no-ops — no need to wrap with platform checks in vite.config.
+ * 小程序跨分包自定义组件引用时，自动注入 componentPlaceholder。
+ * 分包列表默认从产物 app.json 读取；主包引用分包组件也会注入。
  */
 export function uniSubpackagePlaceholder(
   options?: string[] | UniSubpackagePlaceholderOptions,
 ): Plugin {
   const { include, aliasMap, placeholder, platforms } = normalizeOptions(options)
-  const subRoots = [...include].sort((a, b) => b.length - a.length)
   const sortedAliases = Object.keys(aliasMap).sort((a, b) => b.length - a.length)
-
-  const findSubPackage = (filePath: string) =>
-    subRoots.find(root => filePath.startsWith(`${root}/`))
 
   const resolveAlias = (inputPath: string) => {
     for (const alias of sortedAliases) {
       const prefix = alias.endsWith('/') ? alias : `${alias}/`
-      if (inputPath.startsWith(prefix)) {
+      if (inputPath.startsWith(prefix))
         return inputPath.replace(alias, aliasMap[alias])
-      }
     }
     return inputPath
   }
@@ -100,41 +100,43 @@ export function uniSubpackagePlaceholder(
     enforce: 'post',
     apply: (_config, { command }) => command === 'build' && isTargetPlatform(platforms),
     generateBundle(_, bundle) {
+      const subRoots = (include?.length ? include : readSubRootsFromAppJson(bundle))
+        .slice()
+        .sort((a, b) => b.length - a.length)
+
+      if (subRoots.length === 0)
+        return
+
+      const findSubPackage = (filePath: string) =>
+        subRoots.find(root => filePath.startsWith(`${root}/`))
+
       for (const [fileName, file] of Object.entries(bundle)) {
-        if (!fileName.endsWith('.json') || file.type !== 'asset' || typeof file.source !== 'string') {
+        if (!fileName.endsWith('.json') || file.type !== 'asset' || typeof file.source !== 'string')
           continue
-        }
 
         let json: Record<string, unknown>
         try {
-          json = JSON.parse(file.source) as Record<string, unknown>
+          json = JSON.parse(file.source)
         }
         catch {
           continue
         }
 
         const usingComponents = json.usingComponents
-        if (!usingComponents || typeof usingComponents !== 'object') {
+        if (!usingComponents || typeof usingComponents !== 'object')
           continue
-        }
 
+        // 主包页面/组件没有分包 root，引用分包组件时仍需注入占位
         const currentSub = findSubPackage(fileName)
-        if (!currentSub) {
-          continue
-        }
-
         const additions: Record<string, string> = {}
-
         for (const [compName, compPath] of Object.entries(usingComponents as Record<string, string>)) {
           const compSub = findSubPackage(normalizeComponentPath(compPath, fileName))
-          if (compSub && compSub !== currentSub) {
+          if (compSub && compSub !== currentSub)
             additions[compName] = placeholder
-          }
         }
 
-        if (Object.keys(additions).length === 0) {
+        if (Object.keys(additions).length === 0)
           continue
-        }
 
         const existing = json.componentPlaceholder
         json.componentPlaceholder = {
